@@ -1,0 +1,19 @@
+{
+  "name": "konomi-rubric",
+  "version": "0.1.0",
+  "description": "Atomic-criteria rubric engine on seven axes: a lossless integer grade, atomicity enforced at definition time, and a mutation gate on the rubric itself.",
+  "type": "module",
+  "main": "rubric.mjs",
+  "exports": {
+    ".": "./rubric.mjs",
+    "./gate": "./gate.mjs",
+    "./criteria": "./criteria.mjs",
+    "./fold": "./fold.mjs"
+  },
+  "files": ["rubric.mjs", "gate.mjs", "criteria.mjs", "fold.mjs", "README.md", "LICENSE"],
+  "scripts": { "test": "node test.mjs" },
+  "keywords": ["rubric", "evaluation", "llm-evaluation", "atomic-criteria", "mutation-testing", "red-team", "annotation"],
+  "license": "MIT",
+  "repository": { "type": "git", "url": "git+https://github.com/sjgant80-hub/konomi-rubric.git" },
+  "homepage": "https://sjgant80-hub.github.io/konomi-rubric/"
+}

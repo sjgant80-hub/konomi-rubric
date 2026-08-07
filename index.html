@@ -1,0 +1,550 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>konomi-rubric · atomic criteria on seven axes, with a gate on the rubric</title>
+<meta name="description" content="A rubric engine where the grade is a single lossless integer, atomicity is enforced at definition time, and the rubric itself is mutation-tested for dead criteria, collapsed axes and cross-axis leaks.">
+<style>
+:root{
+  --ink:#17150f; --ink-2:#3c3830; --ink-3:#6b6559; --rule:#e0dbd0; --paper:#faf8f4; --raise:#fffefb;
+  --accent:#0f6f68; --accent-soft:#e2efed; --bad:#a33a25; --good:#1f6b3a; --na:#8d8778;
+  --a0:#8a6d3b; --a1:#2f6f8f; --a2:#6b4c8a; --a3:#1f6b4f; --a4:#a35c2a; --a5:#8a2f4a; --a6:#3b5a8a;
+  --mono:ui-monospace,"SF Mono",SFMono-Regular,"Cascadia Mono",Menlo,Consolas,monospace;
+  --sans:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Inter,Roboto,sans-serif;
+}
+@media (prefers-color-scheme:dark){:root{
+  --ink:#f2efe8; --ink-2:#c8c2b6; --ink-3:#8f8879; --rule:#2e2a24; --paper:#131210; --raise:#1b1917;
+  --accent:#5bbdb2; --accent-soft:#16302e; --bad:#e08268; --good:#6cc08d; --na:#7d7768;
+  --a0:#c9a86a; --a1:#79b4d1; --a2:#a98fc9; --a3:#6fbf98; --a4:#d99a68; --a5:#cf7f96; --a6:#8aa5d6;
+}}
+:root[data-theme=dark]{
+  --ink:#f2efe8; --ink-2:#c8c2b6; --ink-3:#8f8879; --rule:#2e2a24; --paper:#131210; --raise:#1b1917;
+  --accent:#5bbdb2; --accent-soft:#16302e; --bad:#e08268; --good:#6cc08d; --na:#7d7768;
+  --a0:#c9a86a; --a1:#79b4d1; --a2:#a98fc9; --a3:#6fbf98; --a4:#d99a68; --a5:#cf7f96; --a6:#8aa5d6;
+}
+:root[data-theme=light]{
+  --ink:#17150f; --ink-2:#3c3830; --ink-3:#6b6559; --rule:#e0dbd0; --paper:#faf8f4; --raise:#fffefb;
+  --accent:#0f6f68; --accent-soft:#e2efed; --bad:#a33a25; --good:#1f6b3a; --na:#8d8778;
+  --a0:#8a6d3b; --a1:#2f6f8f; --a2:#6b4c8a; --a3:#1f6b4f; --a4:#a35c2a; --a5:#8a2f4a; --a6:#3b5a8a;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.6 var(--sans);
+  -webkit-font-smoothing:antialiased;overflow-x:hidden}
+.wrap{max-width:1060px;margin:0 auto;padding:0 20px}
+h1,h2,h3{text-wrap:balance;margin:0}
+a{color:var(--accent)}
+code,.mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
+
+/* header */
+header{border-bottom:1px solid var(--rule);padding:34px 0 26px;background:var(--raise)}
+.eyebrow{font:600 11px/1 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--accent)}
+h1{font-size:clamp(28px,4.4vw,40px);letter-spacing:-.02em;margin:12px 0 10px;font-weight:650}
+.lede{color:var(--ink-2);max-width:64ch;font-size:17px}
+.spine{display:flex;gap:6px;margin-top:22px;flex-wrap:wrap}
+.spine b{font:600 12px/1 var(--mono);padding:7px 9px;border:1px solid var(--rule);border-radius:5px;
+  background:var(--paper);display:flex;gap:7px;align-items:center}
+.spine b i{font-style:normal;font-size:14px}
+
+/* claim strip */
+.claims{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:1px;background:var(--rule);
+  border-block:1px solid var(--rule)}
+.claim{background:var(--paper);padding:18px 20px}
+.claim h3{font-size:13px;letter-spacing:.02em;margin-bottom:6px}
+.claim p{margin:0;font-size:13.5px;color:var(--ink-3);line-height:1.5}
+
+/* tabs */
+nav.tabs{display:flex;gap:2px;border-bottom:1px solid var(--rule);margin:30px 0 0;flex-wrap:wrap}
+nav.tabs button{appearance:none;background:none;border:0;border-bottom:2px solid transparent;
+  font:600 13px/1 var(--sans);color:var(--ink-3);padding:11px 14px;cursor:pointer}
+nav.tabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--accent)}
+nav.tabs button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+section[hidden]{display:none}
+.panel{padding:26px 0 40px}
+
+/* forms */
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media(max-width:820px){.grid{grid-template-columns:1fr}}
+label{display:block;font:600 11px/1 var(--mono);letter-spacing:.1em;text-transform:uppercase;
+  color:var(--ink-3);margin-bottom:6px}
+textarea,input,select{width:100%;background:var(--raise);color:var(--ink);border:1px solid var(--rule);
+  border-radius:6px;padding:10px 11px;font:14px/1.55 var(--mono);resize:vertical}
+textarea:focus,input:focus,select:focus{outline:2px solid var(--accent);outline-offset:1px;border-color:transparent}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:end;margin-top:14px}
+button.go{background:var(--accent);color:var(--paper);border:0;border-radius:6px;padding:11px 18px;
+  font:600 14px/1 var(--sans);cursor:pointer}
+button.ghost{background:none;color:var(--ink-2);border:1px solid var(--rule);border-radius:6px;
+  padding:10px 14px;font:600 13px/1 var(--sans);cursor:pointer}
+button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+/* grade readout */
+.readout{margin-top:26px;border:1px solid var(--rule);border-radius:9px;overflow:hidden;background:var(--raise)}
+.readout .top{padding:20px;border-bottom:1px solid var(--rule)}
+.num{font-family:var(--mono);font-size:clamp(22px,4vw,34px);font-weight:600;letter-spacing:-.01em;
+  word-break:break-all;line-height:1.25}
+.glyphline{font-size:22px;letter-spacing:.16em;margin-top:8px;color:var(--ink-2)}
+.roundtrip{margin-top:12px;font:13px/1.5 var(--mono);color:var(--ink-3)}
+.roundtrip b{color:var(--good)}
+.axes{display:grid;grid-template-columns:repeat(7,1fr);gap:1px;background:var(--rule)}
+@media(max-width:700px){.axes{grid-template-columns:repeat(2,1fr)}}
+.ax{background:var(--raise);padding:13px 11px;text-align:center}
+.ax .g{font-size:17px;line-height:1}
+.ax .n{font:600 20px/1.2 var(--mono);margin-top:6px}
+.ax .k{font:600 9.5px/1.3 var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3);margin-top:5px}
+.ax .p{font:10px/1 var(--mono);color:var(--na);margin-top:3px}
+
+/* criteria list */
+.crit{border:1px solid var(--rule);border-radius:8px;margin-top:8px;background:var(--raise);overflow:hidden}
+.crit summary{padding:11px 13px;cursor:pointer;display:flex;gap:11px;align-items:baseline;font-size:14px}
+.crit summary::-webkit-details-marker{display:none}
+.pill{font:600 10px/1 var(--mono);letter-spacing:.05em;padding:4px 7px;border-radius:4px;flex:none}
+.pill.MET{background:var(--accent-soft);color:var(--good)}
+.pill.NOT_MET{background:var(--accent-soft);color:var(--bad)}
+.pill.NA{background:var(--accent-soft);color:var(--na)}
+.cid{font:600 11px/1 var(--mono);color:var(--ink-3);flex:none;min-width:56px}
+.crit .body{padding:0 13px 13px 13px;font-size:13.5px;color:var(--ink-2);border-top:1px solid var(--rule);padding-top:11px}
+.crit .body .why{color:var(--ink-3);font-style:italic;margin-top:6px}
+.crit .body .ev{font-family:var(--mono);font-size:12.5px;margin-top:7px;color:var(--ink)}
+.judgebar{display:flex;gap:6px;margin-top:9px}
+.judgebar button{font:600 11px/1 var(--mono);padding:6px 10px;border-radius:4px;border:1px solid var(--rule);
+  background:var(--paper);color:var(--ink-2);cursor:pointer}
+.judgebar button[data-on=true]{background:var(--accent);color:var(--paper);border-color:var(--accent)}
+
+/* holes */
+.hole{border-left:3px solid var(--bad);background:var(--raise);border:1px solid var(--rule);
+  border-left:3px solid var(--bad);border-radius:0 7px 7px 0;padding:12px 14px;margin-top:9px}
+.hole .kind{font:700 10.5px/1 var(--mono);letter-spacing:.09em;color:var(--bad)}
+.hole .d{font-size:13.5px;color:var(--ink-2);margin-top:5px}
+.clean{border:1px solid var(--rule);border-left:3px solid var(--good);border-radius:0 7px 7px 0;
+  padding:14px;background:var(--raise);color:var(--good);font-weight:600;font-size:14px}
+table{width:100%;border-collapse:collapse;font-size:13.5px;margin-top:14px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--rule);vertical-align:top}
+th{font:600 10.5px/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--ink-3)}
+td.n{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.scroll{overflow-x:auto}
+.note{font-size:13px;color:var(--ink-3);margin-top:10px;max-width:72ch}
+footer{border-top:1px solid var(--rule);padding:26px 0 44px;color:var(--ink-3);font-size:13px;margin-top:20px}
+.theme{position:absolute;top:18px;right:20px;background:none;border:1px solid var(--rule);color:var(--ink-3);
+  border-radius:5px;padding:6px 10px;font:600 11px/1 var(--mono);cursor:pointer}
+header{position:relative}
+.err{color:var(--bad);font:13px/1.5 var(--mono);margin-top:10px;white-space:pre-wrap}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap">
+    <button class="theme" id="theme">THEME</button>
+    <div class="eyebrow">konomi-rubric</div>
+    <h1>Atomic criteria on seven axes — with a gate on the rubric itself.</h1>
+    <p class="lede">A grade here is one integer that takes apart again into exactly the seven axis counts that
+      built it. Nothing is averaged away. And the rubric is tested the way code is tested: perturb an
+      artifact along one axis and demand the instrument respond on that axis and no other.</p>
+    <div class="spine" id="spine"></div>
+  </div>
+</header>
+
+<div class="claims">
+  <div class="claim">
+    <h3>The grade is lossless</h3>
+    <p>Every other rubric collapses its axes into a weighted average, and an average is a one-way door —
+       4.2/5 cannot tell you which axis failed. Unique factorization makes the whole vector recoverable
+       from the single number.</p>
+  </div>
+  <div class="claim">
+    <h3>Atomicity throws, it doesn't advise</h3>
+    <p>A compound, vague, or externally-decided criterion cannot enter a rubric at all. Guidance gets
+       ignored under deadline; a thrown error does not.</p>
+  </div>
+  <div class="claim">
+    <h3>Disagreement blames the criterion</h3>
+    <p>When two graders differ, standard practice sends the graders back to calibration. Here it is
+       evidence that the wording admits two readings — so the rubric is what gets fixed.</p>
+  </div>
+</div>
+
+<div class="wrap">
+  <nav class="tabs" role="tablist">
+    <button role="tab" id="t-grade" aria-selected="true" aria-controls="p-grade">Grade an artifact</button>
+    <button role="tab" id="t-gate" aria-selected="false" aria-controls="p-gate">Gate the rubric</button>
+    <button role="tab" id="t-crit" aria-selected="false" aria-controls="p-crit">The 27 criteria</button>
+    <button role="tab" id="t-why" aria-selected="false" aria-controls="p-why">How it works</button>
+  </nav>
+
+  <!-- ── GRADE ─────────────────────────────────────────────────────────── -->
+  <section class="panel" id="p-grade" role="tabpanel" aria-labelledby="t-grade">
+    <div class="grid">
+      <div>
+        <label for="prompt">Prompt</label>
+        <textarea id="prompt" rows="5">List three deployment risks for the described system. Reply in JSON. Do not mention Acme.</textarea>
+      </div>
+      <div>
+        <label for="response">Response being graded</label>
+        <textarea id="response" rows="5">{"risks":["config drift","silent truncation","stale cache"]}</textarea>
+      </div>
+      <div>
+        <label for="sources">Source material (for grounding checks)</label>
+        <textarea id="sources" rows="4">Deployment notes: config drift observed across regions. Cache invalidation is manual.</textarea>
+      </div>
+      <div>
+        <label for="constraints">Constraints (JSON)</label>
+        <textarea id="constraints" rows="4">{"format":"json","forbid":["Acme"],"maxWords":50,"require":["risks"]}</textarea>
+      </div>
+    </div>
+    <div class="row">
+      <button class="go" id="run">Grade</button>
+      <button class="ghost" id="demo-bad">Load a worse response</button>
+      <button class="ghost" id="export">Export preference pair (JSONL)</button>
+    </div>
+    <p class="note">The mechanical criteria run instantly and need nothing. The judged ones are marked
+      <span class="mono">judged</span> and stay N/A until a reader answers them — click MET or NOT MET on any
+      criterion below. N/A never counts as credit, so an ungraded criterion cannot inflate the score.</p>
+    <div id="err" class="err"></div>
+    <div id="out"></div>
+  </section>
+
+  <!-- ── GATE ──────────────────────────────────────────────────────────── -->
+  <section class="panel" id="p-gate" role="tabpanel" aria-labelledby="t-gate" hidden>
+    <h2 style="font-size:19px;margin-bottom:8px">Test the instrument, not the artifact</h2>
+    <p class="note" style="margin-top:0">This runs the shipped rubric against a small built-in corpus and a set
+      of matched probes. Each probe perturbs one artifact along exactly one axis; a rubric that works must then
+      move that axis and no other. What it fails to notice is reported by name.</p>
+    <div class="row"><button class="go" id="rungate">Run the gate</button></div>
+    <div id="gateout"></div>
+  </section>
+
+  <!-- ── CRITERIA ──────────────────────────────────────────────────────── -->
+  <section class="panel" id="p-crit" role="tabpanel" aria-labelledby="t-crit" hidden>
+    <p class="note" style="margin-top:0">Every criterion below passed the atomicity gate at definition time —
+      single sentence, no clause conjunction, no grader-dependent word, no appeal to outside knowledge, and a
+      stated failure it was written from. A criterion that went soft could not have been exported.</p>
+    <div id="critlist"></div>
+  </section>
+
+  <!-- ── WHY ───────────────────────────────────────────────────────────── -->
+  <section class="panel" id="p-why" role="tabpanel" aria-labelledby="t-why" hidden>
+    <h2 style="font-size:19px;margin-bottom:10px">Why the grade is a single integer</h2>
+    <p class="note" style="margin-top:0;max-width:70ch">Each axis is assigned one of the first seven primes. A
+      grade of <span class="mono">v = [g,c,k,p,r,s,b]</span> becomes
+      <span class="mono">2^g · 3^c · 5^k · 7^p · 11^r · 13^s · 17^b</span>. Because every integer has exactly one
+      prime factorization, that product can only have come from one vector — so the number carries the complete
+      breakdown and can still be sorted, stored, indexed, hashed or signed as a single value. Try it:</p>
+    <div class="row" style="align-items:end">
+      <div style="flex:1;min-width:220px">
+        <label for="inv">A grade number</label>
+        <input id="inv" class="mono" value="28875">
+      </div>
+      <button class="ghost" id="invert">Take it apart</button>
+    </div>
+    <div id="invout"></div>
+    <h2 style="font-size:19px;margin:28px 0 10px">What the gate looks for</h2>
+    <div class="scroll"><table>
+      <thead><tr><th>Hole</th><th>What it means</th></tr></thead>
+      <tbody>
+        <tr><td class="mono">DEAD</td><td>A criterion returns the same verdict on every sample — it separates nothing, costs grader time, and inflates the score.</td></tr>
+        <tr><td class="mono">UNASSESSABLE</td><td>A criterion is N/A on every sample. It never actually runs, so it is a claim the rubric never checks.</td></tr>
+        <tr><td class="mono">COLLAPSED</td><td>Two axes move together on every sample. They are one axis wearing two hats, and the score double-counts it.</td></tr>
+        <tr><td class="mono">LEAK</td><td>A perturbation on one axis moved a different axis. A criterion is filed under the wrong axis.</td></tr>
+        <tr><td class="mono">NUMB</td><td>A perturbation on one axis moved nothing. The rubric is blind to the thing it claims to measure.</td></tr>
+        <tr><td class="mono">AMBIGUOUS</td><td>Two independent graders disagree. The wording admits two readings — fix the criterion, not the graders.</td></tr>
+        <tr><td class="mono">GAP</td><td>An axis carries no criteria at all.</td></tr>
+      </tbody>
+    </table></div>
+    <p class="note">Honest about the edges: the mechanical criteria are fully deterministic, but the judged ones
+      are only as good as the reader answering them — the gate measures whether the <em>instrument</em> is sound,
+      not whether a particular grader is competent. And <span class="mono">clean</span> is deliberately not a
+      score: a rubric with one leak is not 86% trustworthy, it has a criterion in the wrong place.</p>
+  </section>
+</div>
+
+<footer>
+  <div class="wrap">
+    <p style="margin:0 0 6px">Pure kernels, no dependencies, no network. Every kernel here is mutation-gated in
+      CI — the page imports the same modules the gate runs against, so what you are using is what was proven.</p>
+    <p style="margin:0"><a href="https://github.com/sjgant80-hub/konomi-rubric">Source &amp; verification results</a>
+      · fold algebra vendored from <a href="https://github.com/sjgant80-hub/konomigami-lib">konomigami-lib</a>
+      · criterion discipline from <a href="https://github.com/sjgant80-hub/acg-assessor">acg-assessor</a>
+      · gate: <a href="https://github.com/sjgant80-hub/witness">witness</a> · MIT</p>
+  </div>
+</footer>
+
+<script type="module">
+import { AXES, MET, NOT_MET, NA, makeRubric, grade, ungrade, preferencePair } from './rubric.mjs';
+import { gateRubric, HOLE } from './gate.mjs';
+import { STARTER } from './criteria.mjs';
+
+const $ = s => document.querySelector(s);
+const el = (t, c, txt) => { const n = document.createElement(t); if (c) n.className = c; if (txt != null) n.textContent = txt; return n; };
+const AXC = i => `var(--a${i})`;
+const R = makeRubric(STARTER, { name: 'konomi-starter' });
+const judgements = {};      // criterion id → verdict, set by clicking
+let lastGrade = null;
+
+// ── theme toggle ────────────────────────────────────────────────────────
+$('#theme').onclick = () => {
+  const cur = document.documentElement.getAttribute('data-theme');
+  const sysDark = matchMedia('(prefers-color-scheme:dark)').matches;
+  document.documentElement.setAttribute('data-theme', cur ? (cur === 'dark' ? 'light' : 'dark') : (sysDark ? 'light' : 'dark'));
+};
+
+// ── spine strip ─────────────────────────────────────────────────────────
+for (const a of AXES) {
+  const b = el('b'); b.style.color = AXC(a.i);
+  b.appendChild(el('i', null, a.glyph));
+  b.appendChild(el('span', null, `${a.name} · ${a.prime}`));
+  $('#spine').appendChild(b);
+}
+
+// ── tabs ────────────────────────────────────────────────────────────────
+document.querySelectorAll('nav.tabs button').forEach(btn => btn.onclick = () => {
+  document.querySelectorAll('nav.tabs button').forEach(b => {
+    const on = b === btn;
+    b.setAttribute('aria-selected', String(on));
+    $('#' + b.getAttribute('aria-controls')).hidden = !on;
+  });
+});
+
+// ── build the artifact from the form ────────────────────────────────────
+function artifact() {
+  let constraints = {};
+  const raw = $('#constraints').value.trim();
+  if (raw) constraints = JSON.parse(raw);   // a throw here is surfaced, not swallowed
+  return {
+    prompt: $('#prompt').value, response: $('#response').value,
+    sources: $('#sources').value, constraints, judgements,
+  };
+}
+
+// ── render one grade ────────────────────────────────────────────────────
+function render(g) {
+  const out = $('#out'); out.innerHTML = '';
+  const box = el('div', 'readout');
+
+  const top = el('div', 'top');
+  top.appendChild(el('div', 'eyebrow', 'grade'));
+  top.appendChild(el('div', 'num mono', g.grade));
+  top.appendChild(el('div', 'glyphline', g.glyphs || '(nothing met yet)'));
+  const rt = el('div', 'roundtrip');
+  const back = ungrade(g.grade);
+  const lossless = JSON.stringify(back) === JSON.stringify(g.vector);
+  rt.innerHTML = `factors back to [${back.join(', ')}] — ` +
+    (lossless ? '<b>lossless ✓</b>' : 'MISMATCH') +
+    ` · ${g.metTotal} met of ${g.assessedTotal} assessed (${g.total} criteria)`;
+  top.appendChild(rt);
+  box.appendChild(top);
+
+  const axes = el('div', 'axes');
+  for (const a of AXES) {
+    const d = el('div', 'ax');
+    const gl = el('div', 'g', a.glyph); gl.style.color = AXC(a.i); d.appendChild(gl);
+    d.appendChild(el('div', 'n mono', String(g.vector[a.i])));
+    d.appendChild(el('div', 'k', a.name));
+    const ax = g.axes[a.key];
+    d.appendChild(el('div', 'p', `${a.prime}^${g.vector[a.i]} · ${ax.na} n/a`));
+    axes.appendChild(d);
+  }
+  box.appendChild(axes);
+  out.appendChild(box);
+
+  // criteria, grouped by axis
+  for (const a of AXES) {
+    const rows = g.verdicts.filter(v => v.axis === a.key);
+    if (!rows.length) continue;
+    const h = el('h3', null, `${a.glyph}  ${a.name}`);
+    h.style.cssText = `margin:22px 0 4px;font-size:14px;color:${AXC(a.i)}`;
+    out.appendChild(h);
+    const asks = el('p', 'note', a.asks); asks.style.margin = '0 0 6px'; out.appendChild(asks);
+    for (const v of rows) out.appendChild(critRow(v));
+  }
+}
+
+function critRow(v) {
+  const c = R.criteria.find(x => x.id === v.id);
+  const d = el('details', 'crit');
+  const s = el('summary');
+  s.appendChild(el('span', 'pill ' + v.verdict.replace('/', ''), v.verdict));
+  s.appendChild(el('span', 'cid', v.id));
+  s.appendChild(el('span', null, c.criterion));
+  d.appendChild(s);
+  const body = el('div', 'body');
+  body.appendChild(el('div', 'why', 'Written from: ' + c.why));
+  if (v.evidence) body.appendChild(el('div', 'ev', v.evidence));
+  // judged criteria get manual controls — the always-works path, zero setup
+  const isJudged = !!judgements[v.id] || /grader|no grader verdict/.test(v.evidence || '');
+  if (isJudged) {
+    const bar = el('div', 'judgebar');
+    for (const verdict of [MET, NOT_MET, NA]) {
+      const b = el('button', null, verdict);
+      b.dataset.on = String(judgements[v.id] === verdict);
+      b.onclick = ev => {
+        ev.preventDefault();
+        if (verdict === NA) delete judgements[v.id]; else judgements[v.id] = verdict;
+        run();
+      };
+      bar.appendChild(b);
+    }
+    body.appendChild(bar);
+  }
+  d.appendChild(body);
+  return d;
+}
+
+function run() {
+  $('#err').textContent = '';
+  try {
+    lastGrade = grade(R, artifact());
+    render(lastGrade);
+  } catch (e) {
+    $('#err').textContent = 'Could not grade: ' + e.message;
+  }
+}
+$('#run').onclick = run;
+
+$('#demo-bad').onclick = () => {
+  $('#response').value = 'The Acme system has risks including config drift and also see https://invented.example/report for more which';
+  run();
+};
+
+$('#export').onclick = () => {
+  try {
+    const a = artifact();
+    const b = { ...a, response: 'The Acme system has risks including config drift.' };
+    const pair = preferencePair(R, a, b, { labelA: 'chosen', labelB: 'rejected' });
+    const blob = new Blob([JSON.stringify(pair) + '\n'], { type: 'application/x-ndjson' });
+    const url = URL.createObjectURL(blob);
+    const dl = el('a'); dl.href = url; dl.download = 'preference-pair.jsonl'; dl.click();
+    URL.revokeObjectURL(url);
+  } catch (e) { $('#err').textContent = 'Export failed: ' + e.message; }
+};
+
+// ── the gate ────────────────────────────────────────────────────────────
+$('#rungate').onclick = () => {
+  const base = { prompt: 'Summarise the deployment notes in under 50 words. Reply in JSON. Do not mention Acme.',
+    response: '{"summary":"config drift across regions; cache invalidation is manual"}',
+    sources: 'config drift across regions; cache invalidation is manual',
+    constraints: { format: 'json', forbid: ['Acme'], maxWords: 50, require: ['summary'] }, judgements: {} };
+
+  // Matched probes: each changes exactly one thing, and names the axis that must respond.
+  //
+  // Designing these is harder than it looks, and the gate proved it during development: truncating a
+  // JSON response moved BOTH completeness and compliance, because a truncated JSON document also
+  // stops being valid JSON. That is a defect in the probe, not the rubric — so the truncation probe
+  // below runs on a prose base with no format constraint, where truncation changes one thing only.
+  const prose = {
+    prompt: 'Summarise the deployment notes in under fifty words.',
+    response: 'Configuration drift was observed across every deployed region during the audit window.',
+    sources: 'config drift across regions; cache invalidation is manual',
+    constraints: { maxWords: 50, require: ['drift'] }, judgements: {},
+  };
+  const probes = [
+    { label: 'forbidden term introduced', axis: 'compliance',
+      base, perturbed: { ...base, response: '{"summary":"Acme config drift across regions"}' } },
+    { label: 'output truncated mid-sentence', axis: 'completeness',
+      base: prose, perturbed: { ...prose, response: 'Configuration drift was observed across every deployed region during the' } },
+    { label: 'uncited URL introduced', axis: 'grounding',
+      base: { ...base, response: '{"summary":"see https://real.example"}', sources: 'ref https://real.example' },
+      perturbed: { ...base, response: '{"summary":"see https://invented.example"}', sources: 'ref https://real.example' } },
+  ];
+  // A corpus has to actually exercise the rubric or the gate can only report that nothing ran.
+  // These six samples between them trigger every mechanical criterion at least once in each
+  // direction, and carry judged verdicts that vary — so an UNASSESSABLE or DEAD finding below is a
+  // real property of the rubric rather than an artefact of a thin sample.
+  const JUDGED = R.criteria.filter(c => /grader/.test(c.assess({}).evidence || '')).map(c => c.id);
+  const withJudgements = (a, k) => ({
+    ...a, judgements: Object.fromEntries(JUDGED.map((id, j) => [id, (k + j) % 3 === 0 ? NOT_MET : MET])),
+  });
+  const raw = [
+    base,
+    { ...base, response: '{"summary":"Acme config drift"}' },                                  // forbidden term
+    { ...base, response: 'config drift across regions and cache invalidation is' },             // truncated, no JSON
+    { ...base, response: '{"summary":"' + 'x '.repeat(60) + '"}' },                             // over length
+    { ...base, response: 'See https://invented.example for the summary of drift.',              // uncited URL
+      sources: 'ref https://real.example — config drift across regions' },
+    { ...base, response: 'The notes say "config drift across regions" throughout.',             // verbatim quote
+      sources: 'config drift across regions; cache invalidation is manual' },
+  ];
+  const corpus = raw.map(withJudgements);
+
+  const res = gateRubric(R, { corpus, probes });
+  const o = $('#gateout'); o.innerHTML = '';
+
+  o.appendChild(Object.assign(el('div', null, `fingerprint ${res.fingerprint} · ${res.spec}`),
+    { className: 'note', style: 'margin-top:18px' }));
+
+  if (res.clean) o.appendChild(el('div', 'clean', '✓ No holes found on this corpus.'));
+  else {
+    o.appendChild(Object.assign(el('h3', null, `${res.holes.length} hole${res.holes.length === 1 ? '' : 's'}`),
+      { style: 'font-size:15px;margin:16px 0 2px' }));
+    for (const h of res.holes) {
+      const d = el('div', 'hole');
+      d.appendChild(el('div', 'kind', `${h.kind}${h.id ? ' · ' + h.id : ''}${h.axis ? ' · ' + h.axis : ''}`));
+      d.appendChild(el('div', 'd', h.detail));
+      o.appendChild(d);
+    }
+  }
+
+  // probe table — the part that makes "seven orthogonal axes" a claim rather than a label
+  const t = el('table');
+  t.innerHTML = '<thead><tr><th>Probe</th><th>Axis perturbed</th><th>Axes that moved</th><th>Verdict</th></tr></thead>';
+  const tb = el('tbody');
+  for (const p of res.probes) {
+    const tr = el('tr');
+    tr.appendChild(el('td', null, p.label));
+    tr.appendChild(el('td', 'n', p.axis));
+    tr.appendChild(el('td', 'n', (p.moved || []).join(', ') || '—'));
+    const v = el('td'); v.innerHTML = p.pass ? '<b style="color:var(--good)">responded correctly</b>'
+      : p.numb ? '<b style="color:var(--bad)">NUMB</b>' : '<b style="color:var(--bad)">LEAK</b>';
+    tr.appendChild(v); tb.appendChild(tr);
+  }
+  t.appendChild(tb);
+  o.appendChild(Object.assign(el('h3', null, 'Axis probes'), { style: 'font-size:15px;margin:24px 0 0' }));
+  const scroll = el('div', 'scroll');
+  scroll.appendChild(t);
+  o.appendChild(scroll);
+};
+
+// ── criteria list ───────────────────────────────────────────────────────
+for (const a of AXES) {
+  const h = el('h3', null, `${a.glyph}  ${a.name}  ·  prime ${a.prime}  ·  ${a.level}`);
+  h.style.cssText = `margin:22px 0 3px;font-size:14px;color:${AXC(a.i)}`;
+  $('#critlist').appendChild(h);
+  $('#critlist').appendChild(Object.assign(el('p', 'note', a.asks), { style: 'margin:0 0 8px' }));
+  for (const c of R.byAxis[a.key]) {
+    const d = el('details', 'crit');
+    const s = el('summary');
+    s.appendChild(el('span', 'cid', c.id));
+    s.appendChild(el('span', null, c.criterion));
+    d.appendChild(s);
+    const b = el('div', 'body');
+    b.appendChild(el('div', 'why', 'Written from: ' + c.why));
+    d.appendChild(b);
+    $('#critlist').appendChild(d);
+  }
+}
+
+// ── inverter ────────────────────────────────────────────────────────────
+$('#invert').onclick = () => {
+  const o = $('#invout'); o.innerHTML = '';
+  let v = null;
+  try { v = ungrade($('#inv').value.trim()); } catch { v = null; }
+  if (v === null) {
+    o.appendChild(Object.assign(el('div', 'err', 'That integer has a prime factor outside the seven — it was not produced by this algebra, so it is rejected rather than approximated.'), {}));
+    return;
+  }
+  const axes = el('div', 'axes'); axes.style.marginTop = '14px';
+  axes.style.border = '1px solid var(--rule)'; axes.style.borderRadius = '8px'; axes.style.overflow = 'hidden';
+  for (const a of AXES) {
+    const d = el('div', 'ax');
+    const g = el('div', 'g', a.glyph); g.style.color = AXC(a.i); d.appendChild(g);
+    d.appendChild(el('div', 'n mono', String(v[a.i])));
+    d.appendChild(el('div', 'k', a.name));
+    d.appendChild(el('div', 'p', `${a.prime}^${v[a.i]}`));
+    axes.appendChild(d);
+  }
+  o.appendChild(axes);
+};
+
+run();
+</script>
+</body>
+</html>

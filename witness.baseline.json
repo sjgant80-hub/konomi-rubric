@@ -1,0 +1,57 @@
+[
+  {
+    "mutation": "< → <=",
+    "snippet": "let rem = typeof n === 'bigint' ? (n < 0n ? -n : n) : BigInt(Math.floor(Math.abs(Number(n)",
+    "reason": "fold.mjs:53 — BigInt has no signed zero: at n === 0n the negation branch yields -0n which is === 0n, so widening the comparison selects a different branch with an identical value."
+  },
+  {
+    "mutation": "< → <=",
+    "snippet": "if (rem < 1n) return S;",
+    "reason": "fold.mjs:54 — At rem === 1n the mutant returns the zero state immediately; the original falls through, finds no spine prime dividing 1, and returns that same zero state because rem === 1n. Same output on the only differing input."
+  },
+  {
+    "mutation": "=== → !==",
+    "snippet": "//   that loses NOTHING — vector(number(v)) === v, always.",
+    "reason": "fold.mjs:18 — The mutated text is inside a comment and has no executable effect."
+  },
+  {
+    "mutation": "> → >=",
+    "snippet": "* The written reason is the deliverable, not the score: a pair that says \"A > B\" teaches f",
+    "reason": "rubric.mjs:220 — The mutated text is inside a comment and has no executable effect."
+  },
+  {
+    "mutation": "> → >=",
+    "snippet": "* than one that says \"A > B because B failed GRD-01 and CAL-02, and here is the evidence l",
+    "reason": "rubric.mjs:221 — The mutated text is inside a comment and has no executable effect."
+  },
+  {
+    "mutation": "> → >=",
+    "snippet": "chosen: tie ? null : (scoreA > scoreB ? labelA : labelB),",
+    "reason": "rubric.mjs:244 — This ternary is reached only when `tie` is false, which means scoreA !== scoreB — and on unequal operands > and >= agree."
+  },
+  {
+    "mutation": "> → >=",
+    "snippet": "rejected: tie ? null : (scoreA > scoreB ? labelB : labelA),",
+    "reason": "rubric.mjs:245 — Same guard as line 244: unreachable when the scores are equal, so the two operators cannot differ here."
+  },
+  {
+    "mutation": "> → >=",
+    "snippet": "const allNA = verdicts.length > 0 && verdicts.every(v => v === NA);",
+    "reason": "gate.mjs:49 — `allNA` is consumed only by `dead` and `unassessable`, both of which additionally require verdicts.length >= 2. With zero samples those are already false, so widening this guard changes no reported field."
+  },
+  {
+    "mutation": "< → <=",
+    "snippet": "for (let x = 0; x < AXES.length; x++) {",
+    "reason": "gate.mjs:69 — With x === AXES.length the inner loop starts at y = x + 1 and its condition is false immediately, so the body never executes."
+  },
+  {
+    "mutation": "< → <=",
+    "snippet": "for (let y = x + 1; y < AXES.length; y++) {",
+    "reason": "gate.mjs:70 — With y === AXES.length, vy is a column of undefined; `identical` compares real counts against undefined and is false, so the pair is never pushed and AXES[y] is never dereferenced."
+  },
+  {
+    "mutation": "|| → &&",
+    "snippet": "const varied = new Set(vx).size > 1 || new Set(vy).size > 1;",
+    "reason": "gate.mjs:72 — `varied` is consumed only when `identical` is true, and identical means vx and vy are elementwise equal — so their distinct-value counts are equal and the two operators agree on every reachable input."
+  }
+]
