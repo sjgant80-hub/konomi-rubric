@@ -14,10 +14,13 @@ jobs:
       - name: test suite
         run: node test.mjs
 
+      # v0.2, not v0.1: reviewed-equivalent baselines (witness.baseline.json) were added after v0.1,
+      # so on v0.1 the eleven equivalent mutants are reported as survivors and the gate never passes.
+      #
       # The cap must exceed each file's mutant count, or "clean" is a truncation artifact rather
       # than a result. Highest here is rubric.mjs at 47; 400 leaves room for the suite to grow.
       - name: mutation gate
-        uses: sjgant80-hub/witness@v0.1
+        uses: sjgant80-hub/witness@v0.2
         with:
           files: 'fold.mjs rubric.mjs gate.mjs criteria.mjs'
           test-command: 'node test.mjs'
