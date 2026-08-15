@@ -118,12 +118,20 @@ export function atomicityViolations(spec) {
  * Define a criterion. Throws on any atomicity violation — this is the enforcement point, and the
  * reason a konomi rubric cannot quietly accumulate soft criteria the way a document-based one does.
  */
+// ⚑ THE MARK OF A CRITERION THAT WAS ACTUALLY CHECKED.
+//
+// A Symbol, not a boolean or a string, and deliberately not exported: it cannot be typed into an
+// object literal, cannot survive JSON, and cannot be set by anything outside this module. It is the
+// difference between "this object looks like a criterion" and "this object went through the check".
+const VETTED = Symbol('atomicity-checked');
+
 export function defineCriterion(spec) {
   const v = atomicityViolations(spec);
   if (v.length) throw new Error(`criterion ${spec?.id || '(no id)'} is not atomic:\n  - ${v.join('\n  - ')}`);
   return Object.freeze({
     id: spec.id, axis: spec.axis, criterion: spec.criterion.trim(), why: spec.why.trim(),
     core: spec.core === true, assess: spec.assess,
+    [VETTED]: true,
   });
 }
 
@@ -147,7 +155,17 @@ export function fingerprint(criteria) {
 
 /** Build a rubric from criterion specs. Rejects duplicate ids — a reused id silently rewrites history. */
 export function makeRubric(specs, { name = 'rubric' } = {}) {
-  const criteria = specs.map(s => (typeof s.assess === 'function' && Object.isFrozen(s)) ? s : defineCriterion(s));
+  // ⚑ A CRITERION IS ADMITTED BECAUSE IT WAS CHECKED, NOT BECAUSE IT LOOKS CHECKED.
+  //
+  // This used to skip validation for any spec that had an `assess` function and was frozen — two
+  // properties anybody can give an object literal in one line. So a hand-built, hand-frozen object
+  // walked straight past defineCriterion's atomicity test, and this repository's headline claim —
+  // that a non-atomic criterion cannot enter a rubric at all — was satisfiable by calling
+  // Object.freeze. The check it was standing in for is right there and costs nothing to run.
+  //
+  // Now the only thing that skips re-validation is the mark defineCriterion itself applies, which
+  // is a module-private Symbol. Everything else is validated, including things that look the part.
+  const criteria = specs.map(s => (s && s[VETTED] === true) ? s : defineCriterion(s));
   const seen = new Set();
   for (const c of criteria) {
     if (seen.has(c.id)) throw new Error(`duplicate criterion id: ${c.id}`);

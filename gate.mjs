@@ -10,7 +10,11 @@
 // produced a number. Perturb the input in a known way and demand the instrument respond in exactly
 // the way it claims it would. What it fails to notice is a hole, and the hole is reported by name.
 //
-// Five holes are detectable mechanically:
+// SEVEN holes are detectable mechanically. ⚑ This header said FIVE, the list below it named SIX, and
+// the HOLE table defined SEVEN — three enumerations of one set, disagreeing inside a single file, in
+// the module whose whole job is finding rubrics that do not measure what they claim. Nobody updates
+// a prose count when they add the seventh entry, which is exactly why holesAreDocumented() in the
+// test suite now compares this list against Object.keys(HOLE) and fails if they part.
 //
 //   DEAD          a criterion that returns the same verdict on every sample — it separates nothing
 //   UNASSESSABLE  a criterion that is N/A on every sample — it never actually runs
@@ -18,6 +22,8 @@
 //   LEAK          a perturbation on one axis moved a different axis — the criterion is misfiled
 //   NUMB          a perturbation on one axis moved nothing — the rubric cannot see what it claims
 //   AMBIGUOUS     two independent graders disagree above threshold — the CRITERION is at fault
+//   GAP           an axis the rubric declares but no criterion actually covers — a promise with
+//                 nothing behind it, which is the failure this whole module is named for
 //
 // Note the inversion in the last one. Standard practice treats grader disagreement as a grader
 // problem and sends people back to calibration. Here disagreement is evidence about the criterion:

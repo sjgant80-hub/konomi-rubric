@@ -11,6 +11,7 @@ import {
 import { foldNumber, bloomVector, emptyState, inc, toGlyphs, isFoldable, SPINE } from './fold.mjs';
 import { gateRubric, discrimination, orthogonality, axisProbe, agreement, coverage, gradeCorpus, HOLE } from './gate.mjs';
 import { STARTER } from './criteria.mjs';
+import { readFileSync } from 'node:fs';
 
 let pass = 0, fail = 0;
 const ok = (name, cond, extra = '') => {
@@ -511,6 +512,52 @@ ok('rubric · a raw spec IS wrapped into a new frozen criterion',
     grade(R, { prompt: 'a b c d', response: 'f g h i j' }).verdicts.find(r => r.id === 'CMP-03').verdict === NA);
   ok('criteria · a short prompt alone is enough to abstain',
     grade(R, { prompt: 'a b c', response: 'f g h i j k l m n o' }).verdicts.find(r => r.id === 'CMP-03').verdict === NA);
+}
+
+// ── ⚑ THE CLAIM AND THE CODE ────────────────────────────────────────────────────────────────
+{
+  // gate.mjs's header said FIVE holes, the list under it named SIX, and HOLE defined SEVEN. Three
+  // enumerations of one set, disagreeing inside a single file — in the module whose entire job is
+  // finding rubrics that do not measure what they claim. Nobody updates a prose count when they add
+  // the seventh entry, so the prose is compared to the code instead of trusted.
+  const src = readFileSync(new URL('./gate.mjs', import.meta.url), 'utf8');
+  const header = src.slice(0, src.indexOf('import '));
+  const documented = [...header.matchAll(/^\/\/\s{3}([A-Z]{3,})\s{2,}/gm)].map(m => m[1]);
+  const defined = Object.keys(HOLE);
+  const missing = defined.filter(h => !documented.includes(h));
+  ok('every hole the code defines is documented in the header', missing.length === 0, 'undocumented: ' + missing.join(', '));
+
+  const extra = documented.filter(h => !defined.includes(h));
+  ok('every hole the header documents is one the code defines', extra.length === 0, 'documented but not defined: ' + extra.join(', '));
+
+  const words = { FIVE: 5, SIX: 6, SEVEN: 7, EIGHT: 8, NINE: 9, TEN: 10 };
+  const m = /(FIVE|SIX|SEVEN|EIGHT|NINE|TEN)/.exec(header);
+  ok('the header states a count in words at all', !!m);
+  ok('the stated COUNT matches the code, because that is the number that drifted',
+    !!m && words[m[1]] === defined.length,
+    m ? 'header says ' + m[1] + ' (' + words[m[1]] + '), code defines ' + defined.length : '');
+}
+
+// -- A CRITERION IS ADMITTED BECAUSE IT WAS CHECKED, NOT BECAUSE IT LOOKS CHECKED --------------
+{
+  // makeRubric used to skip validation for any spec that had an assess function and was frozen —
+  // two properties anybody gives an object literal in one line. So a hand-built, hand-frozen,
+  // NON-ATOMIC criterion walked past defineCriterion entirely, and this repository's headline claim
+  // (a non-atomic criterion cannot enter a rubric at all) was satisfiable by calling Object.freeze.
+  const forged = Object.freeze({
+    id: 'FRG-01', axis: 'grounding', criterion: 'the answer is correct and also well written',
+    why: 'two things at once, which is the definition of not atomic', assess: () => MET,
+  });
+  throws('a hand-frozen NON-ATOMIC spec is still refused by makeRubric', () => makeRubric([forged]), 'not atomic');
+
+  // and the ordinary path still works, so the fix did not simply reject everything
+  const real = defineCriterion({
+    id: 'REA-01', axis: 'grounding', criterion: 'the answer is correct',
+    why: 'a wrong answer is the failure this axis exists for', assess: () => MET,
+  });
+  let built = null;
+  try { built = makeRubric([real]); } catch { /* reported below */ }
+  ok('a properly defined criterion still assembles into a rubric', !!built && built.criteria.length === 1);
 }
 
 // ── report ──────────────────────────────────────────────────────────────────────────────────
